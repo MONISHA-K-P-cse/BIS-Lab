@@ -1,0 +1,52 @@
+import numpy as np
+
+np.random.seed(42)
+
+def fitness(x, y):
+    return (x - 3)**2 + (y - 0.5)**2
+
+n = 40
+iterations = 300
+
+positions = np.random.uniform(-10, 10, (n, 2))
+velocities = np.random.uniform(-1, 1, (n, 2))
+
+pbest = positions.copy()
+pbest_values = np.array([fitness(*p) for p in positions])
+
+idx = np.argmin(pbest_values)
+gbest = pbest[idx].copy()
+gbest_value = pbest_values[idx]
+
+w, c1, c2 = 0.7, 1.5, 1.5
+
+for i in range(iterations):
+    r1 = np.random.rand(n, 2)
+    r2 = np.random.rand(n, 2)
+
+    velocities = (w * velocities +
+                  c1 * r1 * (pbest - positions) +
+                  c2 * r2 * (gbest - positions))
+
+    positions = np.clip(positions + velocities, -10, 10)
+
+    values = np.array([fitness(*p) for p in positions])
+
+    mask = values < pbest_values
+    pbest[mask] = positions[mask]
+    pbest_values[mask] = values[mask]
+
+    idx = np.argmin(pbest_values)
+
+    if pbest_values[idx] < gbest_value:
+        gbest = pbest[idx].copy()
+        gbest_value = pbest_values[idx]
+
+actual_point = np.array([3.0, 0.5])
+actual_minimum = fitness(*actual_point)
+
+print("Optimized x:", f"{gbest[0]:.4f}")
+print("Optimized y:", f"{gbest[1]:.4f}")
+print("Minimum function value:", f"{gbest_value:.5f}")
+print("Actual global minimum:", actual_minimum)
+print("Actual optimal point:", tuple(actual_point))
