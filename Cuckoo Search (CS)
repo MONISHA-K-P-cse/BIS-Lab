@@ -1,0 +1,97 @@
+import numpy as np
+import math
+
+np.random.seed(42)
+
+graph = {
+    'A': {'B': 4, 'C': 2},
+    'B': {'A': 4, 'D': 3, 'E': 7},
+    'C': {'A': 2, 'D': 5, 'E': 2},
+    'D': {'B': 3, 'C': 5, 'F': 4},
+    'E': {'B': 7, 'C': 2, 'F': 3, 'G': 8},
+    'F': {'D': 4, 'E': 3, 'G': 3},
+    'G': {'E': 8, 'F': 3}
+}
+
+source = 'A'
+destination = 'G'
+nests = 25
+iterations = 100
+pa = 0.25
+
+def cost(path):
+    return sum(graph[a][b] for a, b in zip(path, path[1:]))
+
+def random_path():
+    path = [source]
+    visited = {source}
+
+    def search(node):
+        if node == destination:
+            return True
+
+        choices = [v for v in graph[node] if v not in visited]
+
+        while choices:
+            weights = np.array([1 / graph[node][v]**2 for v in choices])
+            weights /= weights.sum()
+
+            nxt = choices.pop(np.random.choice(len(choices), p=weights))
+            path.append(nxt)
+            visited.add(nxt)
+
+            if search(nxt):
+                return True
+
+            path.pop()
+            visited.remove(nxt)
+
+        return False
+
+    search(source)
+    return path
+
+def levy_flight():
+    beta = 1.5
+    sigma = (
+        math.gamma(1 + beta) * math.sin(math.pi * beta / 2) /
+        (math.gamma((1 + beta) / 2) * beta * 2**((beta - 1) / 2))
+    ) ** (1 / beta)
+
+    u = np.random.normal(0, sigma)
+    v = np.random.normal()
+
+    step = int(abs(u / (abs(v)**(1 / beta))) + 1)
+    return max(1, min(step, 7))
+
+population = [random_path() for _ in range(nests)]
+
+best = min(population, key=cost)
+
+for i in range(iterations):
+    for j in range(nests):
+        step = levy_flight()
+
+        candidates = [random_path() for _ in range(step)]
+        cuckoo = min(candidates, key=cost)
+
+        k = np.random.randint(nests)
+
+        if cost(cuckoo) < cost(population[k]):
+            population[k] = cuckoo
+
+    population.sort(key=cost)
+
+    for j in range(int(pa * nests)):
+        population[-(j + 1)] = random_path()
+
+    population.sort(key=cost)
+
+    if cost(population[0]) < cost(best):
+        best = population[0].copy()
+
+print("Source node:", source)
+print("Destination node:", destination)
+print("Route:", " -> ".join(best))
+print("Minimum cost:", cost(best))
+print("Total hops:", len(best) - 1)
