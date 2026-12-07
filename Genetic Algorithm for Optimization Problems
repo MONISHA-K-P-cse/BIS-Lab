@@ -1,0 +1,59 @@
+mport numpy as np
+import yfinance as yf
+
+np.random.seed(42)
+
+stocks = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA']
+
+data = yf.download(stocks, period="5y", auto_adjust=True)['Close']
+returns = data.pct_change().dropna()
+
+mean_returns = returns.mean() * 252
+cov_matrix = returns.cov() * 252
+risk_free_rate = 0.04
+
+def fitness(weights):
+    ret = np.sum(mean_returns * weights)
+    risk = np.sqrt(np.dot(weights.T, np.dot(cov_matrix, weights)))
+    return (ret - risk_free_rate) / risk
+
+population_size = 100
+population = np.random.dirichlet(np.ones(5), population_size)
+
+def crossover(p1, p2):
+    child = (p1 + p2) / 2
+    return child / np.sum(child)
+
+def mutation(child):
+    child += np.random.normal(0, 0.05, 5)
+    child = np.maximum(child, 0)
+    return child / np.sum(child)
+
+for generation in range(100):
+    scores = np.array([fitness(p) for p in population])
+    selected = population[np.argsort(scores)[-50:]]
+
+    new_population = list(selected)
+
+    while len(new_population) < population_size:
+        p1, p2 = selected[np.random.choice(50, 2, replace=False)]
+        child = crossover(p1, p2)
+        child = mutation(child)
+        new_population.append(child)
+
+    population = np.array(new_population)
+
+scores = np.array([fitness(p) for p in population])
+best = population[np.argmax(scores)]
+
+annual_return = np.sum(mean_returns * best)
+annual_risk = np.sqrt(best.T @ cov_matrix @ best)
+sharpe_ratio = (annual_return - risk_free_rate) / annual_risk
+
+print("\nOptimized Portfolio:")
+for stock, weight in zip(stocks, best):
+    print(f"{stock}: {weight*100:.2f}%")
+
+print(f"\nExpected Annual Return: {annual_return*100:.2f}%")
+print(f"Annual Risk: {annual_risk*100:.2f}%")
+print(f"Sharpe Ratio: {sharpe_ratio:.4f}")
