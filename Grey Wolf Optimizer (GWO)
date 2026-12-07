@@ -1,0 +1,87 @@
+import numpy as np
+
+np.random.seed(42)
+
+start = np.array([0.0, 0.0])
+goal = np.array([10.0, 10.0])
+
+obstacle = np.array([5.0, 5.0])
+radius = 1.5
+
+n_wolves = 40
+iterations = 300
+dim = 6
+
+def get_path(x):
+    return np.vstack([start, x.reshape(3, 2), goal])
+
+def distance(a, b, c):
+    ab = b - a
+    t = np.dot(c - a, ab) / (np.dot(ab, ab) + 1e-12)
+    t = np.clip(t, 0, 1)
+    return np.linalg.norm(a + t * ab - c)
+
+def fitness(x):
+    path = get_path(x)
+    length = sum(np.linalg.norm(path[i+1] - path[i]) for i in range(4))
+    collision = sum(
+        distance(path[i], path[i+1], obstacle) <= radius + 0.3
+        for i in range(4)
+    )
+    return length + 1000 * collision
+
+wolves = np.random.uniform(0, 10, (n_wolves, dim))
+scores = np.array([fitness(w) for w in wolves])
+
+for iteration in range(iterations):
+    idx = np.argsort(scores)
+    alpha = wolves[idx[0]].copy()
+    beta = wolves[idx[1]].copy()
+    delta = wolves[idx[2]].copy()
+
+    a = 2 - 2 * iteration / iterations
+    new_wolves = wolves.copy()
+
+    for i in range(n_wolves):
+        A1 = 2 * a * np.random.rand(dim) - a
+        C1 = 2 * np.random.rand(dim)
+        X1 = alpha - A1 * np.abs(C1 * alpha - wolves[i])
+
+        A2 = 2 * a * np.random.rand(dim) - a
+        C2 = 2 * np.random.rand(dim)
+        X2 = beta - A2 * np.abs(C2 * beta - wolves[i])
+
+        A3 = 2 * a * np.random.rand(dim) - a
+        C3 = 2 * np.random.rand(dim)
+        X3 = delta - A3 * np.abs(C3 * delta - wolves[i])
+
+        new_wolves[i] = (X1 + X2 + X3) / 3
+
+    wolves = np.clip(new_wolves, 0, 10)
+    scores = np.array([fitness(w) for w in wolves])
+
+best = wolves[np.argmin(scores)]
+best_path = get_path(best)
+
+path_length = sum(
+    np.linalg.norm(best_path[i+1] - best_path[i])
+    for i in range(4)
+)
+
+collision_free = all(
+    distance(best_path[i], best_path[i+1], obstacle) > radius + 0.3
+    for i in range(4)
+)
+
+print("Starting position:", tuple(start))
+print("Goal position:", tuple(goal))
+print("Number of wolves:", n_wolves)
+print("Iterations:", iterations)
+print("\nOptimal Path:")
+
+for point in best_path:
+    print(tuple(np.round(point, 2)))
+
+print("\nTotal path length:", round(path_length, 2))
+print("Minimum fitness value:", round(scores.min(), 2))
+print("Collision free:", collision_free)
