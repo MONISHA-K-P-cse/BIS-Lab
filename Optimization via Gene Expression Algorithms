@@ -1,0 +1,130 @@
+import random
+
+random.seed(42)
+
+days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+periods = ["P1", "P2", "P3", "P4"]
+
+lessons = [
+    ("C1", "Maths", "T1"),
+    ("C1", "English", "T2"),
+    ("C1", "Science", "T3"),
+    ("C2", "Maths", "T1"),
+    ("C2", "English", "T2"),
+    ("C2", "Science", "T3"),
+    ("C3", "Maths", "T1"),
+    ("C3", "English", "T2"),
+    ("C3", "Science", "T3")
+]
+
+population_size = 60
+generations = 150
+mutation_rate = 0.1
+rooms = ["R1", "R2", "R3"]
+
+def decode(chromosome):
+    timetable = []
+    occupied = set()
+
+    for i, lesson in enumerate(lessons):
+        cls, subject, teacher = lesson
+        preferred = chromosome[i]
+        assigned = False
+
+        for offset in range(20):
+            slot = (preferred + offset) % 20
+            day = slot // 4
+            period = slot % 4
+
+            for room in rooms:
+                key = (day, period, room)
+
+                if (cls, day, period) not in occupied and \
+                   (teacher, day, period) not in occupied and \
+                   key not in occupied:
+
+                    occupied.add((cls, day, period))
+                    occupied.add((teacher, day, period))
+                    occupied.add(key)
+
+                    timetable.append(
+                        (cls, subject, teacher, days[day],
+                         periods[period], room)
+                    )
+                    assigned = True
+                    break
+
+            if assigned:
+                break
+
+    return timetable
+
+def fitness(chromosome):
+    timetable = decode(chromosome)
+    gaps = 0
+
+    for cls in ["C1", "C2", "C3"]:
+        for day in days:
+            slots = [
+                periods.index(row[4])
+                for row in timetable
+                if row[0] == cls and row[3] == day
+            ]
+
+            if slots:
+                gaps += max(slots) - min(slots) + 1 - len(slots)
+
+    return gaps
+
+population = [
+    [random.randint(0, 19) for _ in lessons]
+    for _ in range(population_size)
+]
+
+for generation in range(generations):
+    population.sort(key=fitness)
+
+    new_population = population[:10]
+
+    while len(new_population) < population_size:
+        p1, p2 = random.sample(population[:30], 2)
+
+        point = random.randint(1, len(lessons) - 1)
+
+        child = p1[:point] + p2[point:]
+
+        if random.random() < mutation_rate:
+            index = random.randrange(len(lessons))
+            child[index] = random.randint(0, 19)
+
+        new_population.append(child)
+
+    population = new_population
+
+best = min(population, key=fitness)
+final_timetable = decode(best)
+
+print("Initial population:", population_size)
+print("After selection: Best chromosomes selected")
+print("After mutation: New timetables generated")
+
+print("\nOptimized Timetable:")
+print("Class  Subject    Teacher  Day        Period  Room")
+
+for row in sorted(final_timetable, key=lambda x: (days.index(x[3]), periods.index(x[4]))):
+    print(f"{row[0]:<7}{row[1]:<11}{row[2]:<9}{row[3]:<11}{row[4]:<8}{row[5]}")
+
+print("\nFinal Result:")
+print("Optimized TT generated")
+
+print("No teacher clashes:",
+      len(set((r[2], r[3], r[4]) for r in final_timetable)) == len(final_timetable))
+
+print("No classroom clashes:",
+      len(set((r[5], r[3], r[4]) for r in final_timetable)) == len(final_timetable))
+
+print("No class clashes:",
+      len(set((r[0], r[3], r[4]) for r in final_timetable)) == len(final_timetable))
+
+print("No time slot conflicts:",
+      len(final_timetable) == len(lessons))
